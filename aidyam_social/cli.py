@@ -3,11 +3,15 @@
 Usage:
   python -m aidyam_social run "Promote elderly care at home" \\
       --platforms instagram facebook --posts 4 --duration "2 weeks"
+
+  python -m aidyam_social publish --caption-file output/.../post-01-caption.txt \\
+      --image https://example.com/post1.jpg --platforms instagram facebook
 """
 
 import argparse
 import os
 import sys
+from datetime import datetime
 
 from .config import DEFAULT_MODEL, CampaignBrief
 from .orchestrator import SocialMediaTeam
@@ -33,7 +37,20 @@ def main(argv=None) -> int:
     run.add_argument("--model", default=DEFAULT_MODEL)
     run.add_argument("--output", default="output", help="Output directory")
 
+    pub = sub.add_parser("publish", help="Publish a post to Instagram/Facebook")
+    caption_src = pub.add_mutually_exclusive_group(required=True)
+    caption_src.add_argument("--caption", help="Caption text to publish")
+    caption_src.add_argument("--caption-file", help="File containing the caption")
+    pub.add_argument("--image", help="Public URL of the post image "
+                                     "(required for Instagram)")
+    pub.add_argument("--platforms", nargs="+", default=["instagram", "facebook"])
+    pub.add_argument("--schedule", help="Schedule time 'YYYY-MM-DD HH:MM' "
+                                        "(local time; Facebook only)")
+
     args = parser.parse_args(argv)
+
+    if args.command == "publish":
+        return _publish(args)
 
     if not (os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")):
         print(
@@ -52,6 +69,37 @@ def main(argv=None) -> int:
     )
     team = SocialMediaTeam(model=args.model, output_dir=args.output)
     team.run_campaign(brief)
+    return 0
+
+
+def _publish(args) -> int:
+    from .publisher import MetaAPIError, MetaPublisher
+
+    if args.caption_file:
+        with open(args.caption_file, encoding="utf-8") as f:
+            caption = f.read().strip()
+    else:
+        caption = args.caption
+
+    scheduled = None
+    if args.schedule:
+        scheduled = int(datetime.strptime(args.schedule, "%Y-%m-%d %H:%M").timestamp())
+
+    try:
+        publisher = MetaPublisher()
+        results = publisher.publish(
+            caption=caption,
+            image_url=args.image,
+            platforms=args.platforms,
+            scheduled_unix_time=scheduled,
+        )
+    except (MetaAPIError, ValueError) as e:
+        print(f"Publishing failed: {e}", file=sys.stderr)
+        return 1
+
+    print("\nPublished:")
+    for platform, post_id in results.items():
+        print(f"  {platform}: {post_id}")
     return 0
 
 

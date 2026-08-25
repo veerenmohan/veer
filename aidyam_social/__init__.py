@@ -2,5 +2,6 @@
 
 from .config import CampaignBrief
 from .orchestrator import SocialMediaTeam
+from .publisher import MetaAPIError, MetaPublisher
 
-__all__ = ["CampaignBrief", "SocialMediaTeam"]
+__all__ = ["CampaignBrief", "SocialMediaTeam", "MetaPublisher", "MetaAPIError"]

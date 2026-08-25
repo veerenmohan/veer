@@ -59,6 +59,14 @@ class SocialMediaTeam:
             log(f"  - Post {i}: Content Creator writing copy...")
             copy = self.content_creator.write_post(entry, strategy)
 
+            caption = self.content_creator.ask(
+                "Now output ONLY the final caption for that post, exactly as "
+                "it should be pasted when uploading: hook, body, and call to "
+                "action combined, plus hashtags on the last line if any. "
+                "No headings, no markdown, no commentary."
+            )
+            (campaign_dir / f"post-{i:02d}-caption.txt").write_text(caption.strip() + "\n")
+
             log(f"  - Post {i}: Designer creating design brief...")
             design = self.designer.design_brief(copy, entry)
 
@@ -82,4 +90,10 @@ class SocialMediaTeam:
         (campaign_dir / "99-final-review.md").write_text(review)
 
         log(f"\nDone. Campaign files written to {campaign_dir}/")
+        log(
+            "To publish a post once its image is hosted:\n"
+            f"  python -m aidyam_social publish "
+            f"--caption-file {campaign_dir}/post-01-caption.txt "
+            "--image <public-image-url> --platforms instagram facebook"
+        )
         return campaign_dir
